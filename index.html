@@ -3330,12 +3330,7 @@ async function boot(){
 }
 boot();
 
-async function seedIfEmpty(){
-  const rbv=await sbSel("bv","&order=nr.asc");
-  if(rbv && rbv.length===0) await sbIns("bv",DBV);
-  const rma=await sbSel("ma","&order=sort_order.asc");
-  if(rma && rma.length===0) await sbIns("ma",DMA);
-}
+async function seedIfEmpty(){ /* Beispieldaten deaktiviert */ }
 
 async function syncDown(first=false){
   syn("w",tr("sync_now"));
