@@ -334,8 +334,10 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
   box-shadow:0 4px 14px rgba(0,0,0,.25);
 }
 #lang-switch button{
-  border:none;background:transparent;font-size:20px;cursor:pointer;
+  border:none;background:transparent;font-size:20px;cursor:pointer;padding:2px 2px;min-width:30px;min-height:34px;
 }
+#lang-switch .qsep{width:1px;background:var(--b);margin:4px 2px;}
+#lang-switch .qb{font-size:22px;}
 </style>
 </head>
 
@@ -1346,6 +1348,10 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
 </div>
 
 <div id="lang-switch">
+  <button class="qb" id="qb-back" onclick="quickBack()" aria-label="Zurück" style="display:none">‹</button>
+  <button class="qb" id="qb-home" onclick="goHome()" aria-label="Start" style="display:none">🏠</button>
+  <button class="qb" id="qb-add" onclick="quickAdd()" aria-label="Stunden eintragen">➕</button>
+  <div class="qsep"></div>
   <button onclick="setLang('de')">🇩🇪</button>
   <button onclick="setLang('tr')">🇹🇷</button>
 </div>
@@ -3374,6 +3380,29 @@ boot();
 async function seedIfEmpty(){ /* Beispieldaten abgeschaltet */ }
 
 // ═══ Zurück-Geste (iPhone/Android): ein Schritt zurück in der App, nie raus aus der App ═══
+// ═══ Schnellleiste (Zurück / Start / Stunden eintragen) ═══
+function updateQuick(){
+  const home = pstack[pstack.length-1]==="pg-home";
+  const b=document.getElementById("qb-back"), h=document.getElementById("qb-home");
+  if(b) b.style.display = home ? "none" : "";
+  if(h) h.style.display = home ? "none" : "";
+}
+function goHome(){
+  const cur=pstack[pstack.length-1];
+  if(cur==="pg-pin"){ try{ pinInput=""; rPinDots(); document.getElementById("pinerr").textContent=""; }catch(e){} }
+  document.querySelectorAll(".pg.on").forEach(e=>e.classList.remove("on"));
+  pstack=["pg-home"];
+  const hm=document.getElementById("pg-home"); hm.classList.remove("bk"); hm.classList.add("on");
+  ustats(); rwarn(); rwarnMa(); rmissing();
+  updateQuick();
+}
+function quickBack(){ if(pstack.length>1) bk(pstack[pstack.length-2]); }
+function quickAdd(){ if(pstack[pstack.length-1]!=="pg-datum"){ goHome(); go("pg-datum"); } }
+(function(){
+  const _go=go, _bk=bk;
+  go=function(id){ _go(id); updateQuick(); };
+  bk=function(to){ _bk(to); updateQuick(); };
+})();
 (function(){
   try{
     history.replaceState({aslan:0},"");
