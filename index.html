@@ -320,24 +320,29 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
 .tldatepick{border:.5px solid var(--bs);border-radius:var(--rs);background:var(--bg);color:var(--t);font-size:13.5px;font-weight:700;padding:8px 6px;font-family:inherit;text-align:center;flex:1;min-width:0;}
 .tllist .li{cursor:default;}
 .tlwarnbadge{display:inline-block;background:rgba(192,57,43,.13);color:#c0392b;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:20px;margin-left:6px;}
-#lang-switch{
+#lang-switch,#quick-nav{
   position:absolute;
-  right:12px;
-  bottom:calc(var(--sb) + 12px);
+  right:10px;
+  bottom:calc(var(--sb) + 10px);
   z-index:500;
   display:flex;
-  gap:8px;
+  align-items:center;
+  gap:2px;
   background:var(--c);
   border:1px solid var(--b);
   border-radius:999px;
-  padding:6px 8px;
-  box-shadow:0 4px 14px rgba(0,0,0,.25);
+  padding:3px 6px;
+  box-shadow:0 1px 6px rgba(0,0,0,.10);
+  opacity:.72;
+  transition:opacity .2s;
 }
-#lang-switch button{
-  border:none;background:transparent;font-size:20px;cursor:pointer;padding:2px 2px;min-width:30px;min-height:34px;
+#quick-nav{right:auto;left:10px;}
+#lang-switch:active,#lang-switch:hover,#quick-nav:active,#quick-nav:hover{opacity:1;}
+#lang-switch button,#quick-nav button{
+  border:none;background:transparent;font-size:15px;cursor:pointer;padding:0 3px;min-width:28px;min-height:30px;color:var(--s);
+  display:inline-flex;align-items:center;justify-content:center;line-height:1;
 }
-#lang-switch .qsep{width:1px;background:var(--b);margin:4px 2px;}
-#lang-switch .qb{font-size:22px;}
+#quick-nav button svg{width:18px;height:18px;display:block;}
 </style>
 </head>
 
@@ -1347,11 +1352,13 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
   </div>
 </div>
 
+<div id="quick-nav">  <button class="qb" id="qb-back" onclick="quickBack()" aria-label="Zurück" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+  <button class="qb" id="qb-home" onclick="goHome()" aria-label="Start" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
+  <button class="qb" id="qb-add" onclick="quickAdd()" aria-label="Stunden eintragen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  
+</div>
+
 <div id="lang-switch">
-  <button class="qb" id="qb-back" onclick="quickBack()" aria-label="Zurück" style="display:none">‹</button>
-  <button class="qb" id="qb-home" onclick="goHome()" aria-label="Start" style="display:none">🏠</button>
-  <button class="qb" id="qb-add" onclick="quickAdd()" aria-label="Stunden eintragen">➕</button>
-  <div class="qsep"></div>
   <button onclick="setLang('de')">🇩🇪</button>
   <button onclick="setLang('tr')">🇹🇷</button>
 </div>
