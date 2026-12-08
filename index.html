@@ -1101,13 +1101,14 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
     <div class="crd" style="margin-bottom:16px">
       <div style="padding:14px 16px">
         <div class="toggle-row" style="margin-bottom:14px">
-          <div class="lbl2">Telegram-Erinnerung an Papa (Türkisch)</div>
+          <div class="lbl2">ntfy-Push an Papa (Türkisch)</div>
           <button class="tgl" id="tgtgl" onclick="toggleTelegram()"></button>
         </div>
 
         <div style="margin-bottom:14px">
-          <div class="lbl" style="margin:0 0 6px">Chat-ID (Papa)</div>
-          <input type="text" id="tg-chatid" placeholder="z.B. 123456789" onchange="saveTelegramSettings()">
+          <div class="lbl" style="margin:0 0 6px">ntfy-Link (Papa)</div>
+          <input type="text" id="tg-chatid" placeholder="https://ntfy.sh/dein-geheimer-name" autocapitalize="off" autocorrect="off" spellcheck="false" onchange="saveTelegramSettings()">
+          <button class="btn" style="margin-top:8px" onclick="testNtfy()">Test-Push an Papa senden</button>
         </div>
 
         <div style="margin-bottom:14px">
@@ -1129,7 +1130,7 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
           <button class="tgl" id="tgtgl-rapport" onclick="toggleTelegramOpt('notify_missing_rapport','tgtgl-rapport')"></button>
         </div>
 
-        <div style="font-size:11px;color:var(--s);opacity:.75;margin-top:12px">Läuft serverseitig alle 15 Minuten, unabhängig davon ob die App gerade geöffnet ist. Der Bot-Token wird separat und sicher hinterlegt (nicht in der App gespeichert).</div>
+        <div style="font-size:11px;color:var(--s);opacity:.75;margin-top:12px">Läuft serverseitig alle 5 Minuten, unabhängig davon ob die App geöffnet ist. Die Nachricht kommt immer auf Türkisch. Papa installiert die App „ntfy“ und abonniert denselben Link (Thema). Tipp: einen langen, geheimen Namen wählen, damit niemand anderes mitlesen kann.</div>
       </div>
     </div>
     <div style="height:24px"></div>
@@ -4698,7 +4699,8 @@ function savePushSettings(){
   if(localStorage.getItem("apush")==="1") schPush();
 }
 
-// ═══ Telegram-Erinnerung (Papa, Türkisch) ═══
+// ═══ ntfy-Push (Papa, Türkisch) – ersetzt Telegram ═══
+// Der Link steht in telegram_settings.chat_id (Spaltenname bleibt aus Kompatibilität).
 // Einstellungen liegen in Supabase (telegram_settings), damit sie
 // geräteübergreifend gelten und von der serverseitigen Edge Function
 // gelesen werden können. Der Bot-Token liegt NICHT hier, sondern als
@@ -4718,10 +4720,26 @@ async function loadTelegramSettings(){
     document.getElementById("tg-delaydays").value = s.delay_days || "0";
   }catch(e){ console.error("loadTelegramSettings", e); }
 }
+function normNtfyLink(v){
+  v=(v||"").trim();
+  if(v && !/^https?:\/\//i.test(v)) v="https://"+v.replace(/^\/+/,"");
+  return v.replace(/\/+$/,"");
+}
+async function testNtfy(){
+  const link=normNtfyLink(document.getElementById("tg-chatid").value);
+  const m=link.match(/^(https?:\/\/[^\/]+)\/([^\/?#]+)$/);
+  if(!m){ alert("Bitte zuerst den ntfy-Link einfügen, z. B. https://ntfy.sh/dein-name"); return; }
+  document.getElementById("tg-chatid").value=link;
+  await saveTelegramSettings();
+  try{
+    const r=await fetch(m[1],{method:"POST",body:JSON.stringify({topic:m[2],title:"ASLAN – Test",message:"Bağlantı çalışıyor ✅ Bu bir test bildirimidir.",priority:3,tags:["white_check_mark"]})});
+    if(r.ok) toast("Test gesendet"); else alert("ntfy-Fehler "+r.status);
+  }catch(e){ alert("Senden nicht möglich: "+e.message); }
+}
 async function saveTelegramSettings(){
   if(!TG_SETTINGS_ID) return;
   const patch={
-    chat_id: (document.getElementById("tg-chatid").value||"").trim(),
+    chat_id: normNtfyLink(document.getElementById("tg-chatid").value),
     reminder_times: (document.getElementById("tg-times").value||"18:00").trim(),
     delay_days: (document.getElementById("tg-delaydays").value||"0").replace(/[^0-9,]/g,""),
     updated_at: new Date().toISOString(),
