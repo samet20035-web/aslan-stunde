@@ -374,6 +374,10 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
       <div class="crd" id="rg-dash-list" style="padding:12px"></div>
     </div>
 
+    <div id="wage-quick" style="margin:12px 16px 0;padding:12px 14px;display:flex;align-items:center;gap:12px;background:var(--c);border:1px solid var(--b);border-radius:14px">
+      <div style="flex:1;min-width:0"><div id="wq-t" style="font-size:14px;font-weight:700"></div><div id="wq-s" style="font-size:12px;color:var(--s);margin-top:2px;line-height:1.35"></div></div>
+      <button class="tgl" id="wq-tgl" onclick="quickWage()" aria-label="Stundenlohn"></button>
+    </div>
     <div id="warn" style="display:none"></div>
     <div id="warn-ma" style="display:none"></div>
 
@@ -738,6 +742,11 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
   <div class="sc">
     <div style="padding:12px 16px 0;font-size:12px;color:var(--s);line-height:1.5" data-i18n="abw_intro">Standardmäßig gilt jeder Mitarbeiter an jedem Tag als anwesend. Trage hier nur Ausnahmen ein (einzelner Fehltag, Urlaub, Feiertag, Krankheit) – nur diese hinterlegten Ausnahmen weichen von "jeder ist da" ab.</div>
     <div class="nbv" style="margin-top:12px">
+      <div id="wage-title" style="font-size:13px;font-weight:700;color:var(--gd);text-transform:uppercase;letter-spacing:.06em">Stundenlohn</div>
+      <div id="wage-help" style="margin-top:6px;font-size:12px;color:var(--s);line-height:1.5"></div>
+      <div style="margin-top:8px"><select id="wage-mode" onchange="setWageMode(this.value)"></select></div>
+    </div>
+    <div class="nbv" style="margin-top:12px">
       <div style="font-size:13px;font-weight:700;color:var(--gd);text-transform:uppercase;letter-spacing:.06em" data-i18n="abw_single_title">Einzelne Abwesenheit (Tag)</div>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
         <select id="abw-ma"></select>
@@ -762,11 +771,14 @@ input:focus,select:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(45,122,
           <option value="feiertag" data-i18n="abw_type_feiertag">Feiertag</option>
           <option value="krankheit" data-i18n="abw_type_krankheit">Krankheit</option>
           <option value="sonstiges" data-i18n="abw_type_sonstiges">Sonstiges</option>
+          <option value="stundenlohn" id="lvopt-w">Stundenlohn-Zeitraum (ganze Firma)</option>
+          <option value="kein_stundenlohn" id="lvopt-kw">Kein Stundenlohn (ganze Firma)</option>
         </select>
         <div style="display:flex;gap:8px">
           <input type="date" id="lv-start" style="flex:1">
           <input type="date" id="lv-end" style="flex:1">
         </div>
+        <div id="lv-hint" style="font-size:12px;color:var(--s)"></div>
         <input type="text" id="lv-note" data-i18n-ph="abw_note_ph" placeholder="Notiz (optional)">
         <button class="btn" onclick="addLeave()" data-i18n="abw_leave_add_btn">Zeitraum hinzufügen</button>
       </div>
@@ -2380,6 +2392,7 @@ function setLang(lang) {
   LANG = lang;
   localStorage.setItem("app_lang", lang);
   applyTranslations();
+  if(synKey){ const lb=document.getElementById("sl"); if(lb) lb.textContent=tr(synKey); }
   rwarn();rwarnMa();
   ustats();
   if(document.getElementById("pg-verl")?.classList.contains("on")) rverl();
@@ -2407,6 +2420,31 @@ function applyTranslations() {
 let BV=[], MA=[], EN=[], BL=[], AB=[], LV=[];
 let SETTINGS=lsGet("settings",{});
 let GLOBAL_WARN_OFF = SETTINGS["global_warn_off"]==="1";
+let WAGE_MODE = SETTINGS["wage_mode"]||"immer"; // immer | aus | zeitraeume
+const WT={
+ de:{title:"Stundenlohn",
+  help:"Ohne Stundenlohn gibt es keine Warnungen, keine fehlenden Einträge und keine Erinnerungen.",
+  m_immer:"Immer Stundenlohn (Standard)", m_aus:"Kein Stundenlohn – bis auf weiteres", m_zr:"Nur in eingetragenen Stundenlohn-Zeiträumen",
+  t_w:"Stundenlohn-Zeitraum (ganze Firma)", t_kw:"Kein Stundenlohn (ganze Firma)",
+  hint:"Ende leer lassen = bis auf weiteres (bei Stundenlohn-Zeiträumen).", open:"bis auf weiteres",
+  info_aus:"Kein Stundenlohn (bis auf weiteres) – Warnungen und Erinnerungen sind pausiert.",
+  info_per:"Gerade kein Stundenlohn – Warnungen und Erinnerungen sind pausiert.",
+  tip_zr:"Tipp: Trage unten Zeiträume mit »Stundenlohn-Zeitraum« ein.",
+  q_title:"Stundenlohn", q_on:"An – Warnungen und Erinnerungen aktiv", q_off:"Aus – keine Warnungen, keine Erinnerungen",
+  q_confirm:"Stundenlohn ausschalten? Es gibt dann keine Warnungen, keine fehlenden Einträge und keine Erinnerungen.",
+  q_period:"Es läuft noch ein Zeitraum ohne Stundenlohn. Bitte unter Abwesenheiten löschen."},
+ tr:{title:"Saatlik ücret",
+  help:"Saatlik ücret yokken uyarı, eksik giriş ve hatırlatma gösterilmez.",
+  m_immer:"Her zaman saatlik ücret (standart)", m_aus:"Saatlik ücret yok – bir sonraki duyuruya kadar", m_zr:"Sadece girilen saatlik ücret dönemlerinde",
+  t_w:"Saatlik ücret dönemi (tüm firma)", t_kw:"Saatlik ücret yok (tüm firma)",
+  hint:"Bitiş boş = bir sonraki duyuruya kadar.", open:"bir sonraki duyuruya kadar",
+  info_aus:"Saatlik ücret yok (bir sonraki duyuruya kadar) – uyarılar ve hatırlatmalar duraklatıldı.",
+  info_per:"Şu an saatlik ücret yok – uyarılar ve hatırlatmalar duraklatıldı.",
+  tip_zr:"İpucu: Aşağıya »Saatlik ücret dönemi« girin.",
+  q_title:"Saatlik ücret", q_on:"Açık – uyarılar ve hatırlatmalar aktif", q_off:"Kapalı – uyarı ve hatırlatma yok",
+  q_confirm:"Saatlik ücret kapatılsın mı? Uyarı, eksik giriş ve hatırlatma gösterilmeyecek.",
+  q_period:"Saatlik ücretsiz bir dönem devam ediyor. Lütfen Devamsızlık bölümünden silin."}
+};
 let WA=new Set(), waFilterOpen=true; // Standardmäßig nur offene (noch nicht abgehakte) Rapporte anzeigen
 let statTab="ma", statScope="month", statPeriod="", calMonth="";
 let misscalMonth="";
@@ -3295,10 +3333,13 @@ function toast(msg,dur=2000){
 }
 
 // ═══ SYNC STATUS ═══
+let synKey=null; // merkt den Status-Text, damit er beim Sprachwechsel mitübersetzt wird
 function syn(s,l){
   const d=document.getElementById("sd"),lb=document.getElementById("sl");
   if(!d)return;
   d.className="sd"+(s==="w"?" w":s==="e"?" e":"");
+  synKey=null;
+  ["sync_now","sync_ok","sync_saved","sync_error"].forEach(k=>{ if(tr(k)===l) synKey=k; });
   if(lb)lb.textContent=l;
 }
 
@@ -3330,7 +3371,21 @@ async function boot(){
 }
 boot();
 
-async function seedIfEmpty(){ /* Beispieldaten deaktiviert */ }
+async function seedIfEmpty(){ /* Beispieldaten abgeschaltet */ }
+
+// ═══ Zurück-Geste (iPhone/Android): ein Schritt zurück in der App, nie raus aus der App ═══
+(function(){
+  try{
+    history.replaceState({aslan:0},"");
+    history.pushState({aslan:1},"");
+  }catch(e){}
+  window.addEventListener("popstate",function(){
+    try{
+      if(pstack.length>1){ bk(pstack[pstack.length-2]); }
+    }catch(e){ console.error("back",e); }
+    try{ history.pushState({aslan:1},""); }catch(e){}
+  });
+})();
 
 async function syncDown(first=false){
   syn("w",tr("sync_now"));
@@ -3362,6 +3417,7 @@ const [rbv,rma,ren,rbl,rws,rrg,rabr,rab,rlv,rst]=await Promise.all([
     SETTINGS={};
     rst.forEach(r=>{ SETTINGS[r.key]=r.value; });
     GLOBAL_WARN_OFF = SETTINGS["global_warn_off"]==="1";
+    WAGE_MODE = SETTINGS["wage_mode"]||"immer";
   }
 
   lsSet("bv",BV);
@@ -4092,6 +4148,7 @@ function isMaEmployedOn(m, ds){
   return true;
 }
 function missActiveMaForDay(ds){
+  if(noWageOn(ds)) return [];
   return MA.filter(m=>{
     if(m.archived) return false;
     if(!isMaEmployedOn(m,ds)) return false;
@@ -4101,6 +4158,7 @@ function missActiveMaForDay(ds){
   });
 }
 function missGroupsUnconfirmed(ds){
+  if(noWageOn(ds)) return false;
   const bvIds=new Set(EN.filter(e=>e.datum===ds).map(e=>e.bv_id));
   for(const bvId of bvIds){ if(!WA.has(`${ds}_${bvId}`)) return true; }
   return false;
@@ -4211,6 +4269,7 @@ function rMissRapportListHtml(y,m){
     if(ds>today) continue;
     const dow2=new Date(ds+"T00:00:00").getDay();
     if(dow2===0||dow2===6) continue;
+    if(noWageOn(ds)) continue;
     const dayEntries=EN.filter(e=>e.datum===ds);
     if(!dayEntries.length) continue;
     const byBv={};
@@ -4285,7 +4344,7 @@ function rmissing() {
   const list = document.getElementById("miss-info-list");
   if(!container || !list) return;
 
-  const missing = BV.filter(b => !b.warn_disabled && (!b.name || b.name === "—" || b.name.trim() === "" || (!GLOBAL_WARN_OFF && !b.bl_id) || !validBVNr(b.nr)));
+  const missing = noWageToday() ? [] : BV.filter(b => !b.warn_disabled && (!b.name || b.name === "—" || b.name.trim() === "" || (!GLOBAL_WARN_OFF && !b.bl_id) || !validBVNr(b.nr)));
   
   if (missing.length === 0) {
     container.style.display = "none";
@@ -4340,6 +4399,7 @@ function getMiss(){
     const dw=d.getDay();
     if(dw===0||dw===6)continue;
     const ds=ymd(d);
+    if(noWageOn(ds))continue;
     if(!EN.some(e=>e.datum===ds && Number(e.stunden)>0)){
       r.push({ds,lbl:(LANG==="tr"?dowTr[dw]:dow[dw])+", "+fd(ds)});
     }
@@ -4347,8 +4407,10 @@ function getMiss(){
   return r;
 }
 function rwarn(){
+  renderWageQuick();
   const s=document.getElementById("warn"),m=getMiss();
   if(!s)return;
+  if(noWageToday()){ s.style.display="none"; return; } // Zustand zeigt der Schalter oben
   if(!m.length){s.style.display="none";return;}
   s.style.display="block";
   const txt = tr("warn_days_missing", {
@@ -4386,9 +4448,58 @@ function isMaLongAbsentOn(m, ds){
   if(!m.long_absent_since) return true;
   return String(ds) >= String(m.long_absent_since);
 }
+// ═══ STUNDENLOHN-MODUS ═══
+// immer      = Stundenlohn gilt immer (Standard); Ausnahmen: Zeiträume "Kein Stundenlohn"
+// aus        = kein Stundenlohn bis auf weiteres
+// zeitraeume = Stundenlohn nur in eingetragenen Zeiträumen "Stundenlohn-Zeitraum"
+// Ohne Stundenlohn: keine Warnungen, keine "fehlenden Einträge", keine Erinnerungen.
+function wt(k){ return (WT[LANG]||WT.de)[k]; }
+function lvCovers(l,ds){ return l.start_date<=ds && l.end_date>=ds; }
+function noWageOn(ds){
+  if(WAGE_MODE==="aus") return true;
+  if(WAGE_MODE==="zeitraeume") return !LV.some(l=>l.leave_type==="stundenlohn" && lvCovers(l,ds));
+  return LV.some(l=>l.leave_type==="kein_stundenlohn" && lvCovers(l,ds));
+}
+function noWageToday(){ return noWageOn(td()); }
+function renderWage(){
+  const sel=document.getElementById("wage-mode");
+  if(!sel) return;
+  document.getElementById("wage-title").textContent=wt("title");
+  document.getElementById("wage-help").textContent=wt("help")+(WAGE_MODE==="zeitraeume"?" "+wt("tip_zr"):"");
+  sel.innerHTML=[["immer","m_immer"],["aus","m_aus"],["zeitraeume","m_zr"]].map(([v,k])=>`<option value="${v}"${v===WAGE_MODE?" selected":""}>${wt(k)}</option>`).join("");
+  const o1=document.getElementById("lvopt-w"); if(o1) o1.textContent=wt("t_w");
+  const o2=document.getElementById("lvopt-kw"); if(o2) o2.textContent=wt("t_kw");
+  const h=document.getElementById("lv-hint"); if(h) h.textContent=wt("hint");
+}
+function renderWageQuick(){
+  const t=document.getElementById("wq-tgl"); if(!t) return;
+  const on=!noWageToday();
+  t.classList.toggle("on",on);
+  document.getElementById("wq-t").textContent=wt("q_title");
+  document.getElementById("wq-s").textContent=on?wt("q_on"):wt("q_off");
+}
+async function quickWage(){
+  if(!noWageToday()){
+    if(!confirm(wt("q_confirm"))) return;
+    await setWageMode("aus");
+  }else{
+    if(WAGE_MODE==="immer"){ toast(wt("q_period")); go("pg-abw"); return; } // Ausnahme-Zeitraum läuft noch
+    await setWageMode("immer");
+  }
+  renderWageQuick();
+}
+async function setWageMode(v){
+  const old=WAGE_MODE; WAGE_MODE=v;
+  syn("w",tr("sync_now"));
+  const res=await sbIns("settings",[{key:"wage_mode",value:v}],"key");
+  if(!res){ WAGE_MODE=old; renderWage(); syn("e",tr("sync_error")); alert(tr("save_failed")); return; }
+  SETTINGS["wage_mode"]=v; lsSet("settings",SETTINGS);
+  await syncDown(); syn("",tr("sync_saved"));
+  renderWage(); rwarn(); rwarnMa(); rmissing();
+}
 function isMaAbsentOn(maId, ds){
   if(AB.some(a=>a.ma_id===maId && a.datum===ds)) return true;
-  if(LV.some(l=>l.start_date<=ds && l.end_date>=ds && (l.company_wide || l.ma_id===maId))) return true;
+  if(LV.some(l=>l.leave_type!=="stundenlohn" && l.leave_type!=="kein_stundenlohn" && l.start_date<=ds && l.end_date>=ds && (l.company_wide || l.ma_id===maId))) return true;
   return false;
 }
 async function addAbsence(){
@@ -4410,11 +4521,12 @@ async function deleteAbsence(id){
   await syncDown(); syn("",tr("sync_saved")); rAbw();
 }
 async function addLeave(){
-  const company_wide=document.getElementById("lv-scope").value==="firma";
+  const leave_type=document.getElementById("lv-type").value;
+  const isWage=(leave_type==="stundenlohn"||leave_type==="kein_stundenlohn");
+  const company_wide=isWage||document.getElementById("lv-scope").value==="firma";
   const ma_id=company_wide?null:document.getElementById("lv-ma").value;
   const start_date=document.getElementById("lv-start").value;
-  const end_date=document.getElementById("lv-end").value||start_date;
-  const leave_type=document.getElementById("lv-type").value;
+  const end_date=document.getElementById("lv-end").value||(isWage?"2099-12-31":start_date);
   const note=document.getElementById("lv-note").value.trim();
   if(!start_date || (!company_wide && !ma_id)){ toast("Bitte Angaben vervollständigen"); return; }
   syn("w",tr("sync_now"));
@@ -4431,6 +4543,7 @@ async function deleteLeave(id){
   await syncDown(); syn("",tr("sync_saved")); rAbw();
 }
 function rAbw(){
+  renderWage();
   const maSel=document.getElementById("abw-ma");
   if(maSel) maSel.innerHTML=`<option value="">${tr("select_ma_placeholder")}</option>`+MA.map(m=>`<option value="${m.id}">${m.name}</option>`).join("");
   const lvMa=document.getElementById("lv-ma");
@@ -4447,8 +4560,8 @@ function rAbw(){
     const rows=[...LV].sort((a,b)=>b.start_date.localeCompare(a.start_date));
     lvList.innerHTML = rows.length ? rows.map(l=>{
       const who = l.company_wide ? "Ganze Firma" : (maById(l.ma_id)?.name||"?");
-      const range = l.start_date===l.end_date ? fd(l.start_date) : `${fd(l.start_date)} – ${fd(l.end_date)}`;
-      const typeLbl={urlaub:"Urlaub",feiertag:"Feiertag",krankheit:"Krankheit",sonstiges:"Sonstiges"}[l.leave_type]||l.leave_type;
+      const range = l.end_date==="2099-12-31" ? `${fd(l.start_date)} – ${wt("open")}` : (l.start_date===l.end_date ? fd(l.start_date) : `${fd(l.start_date)} – ${fd(l.end_date)}`);
+      const typeLbl={urlaub:"Urlaub",feiertag:"Feiertag",krankheit:"Krankheit",sonstiges:"Sonstiges",stundenlohn:wt("t_w"),kein_stundenlohn:wt("t_kw")}[l.leave_type]||l.leave_type;
       return `<div class="mr"><div class="mn">${who} · ${typeLbl}<div style="font-size:12px;color:var(--s)">${range}${l.note?" · "+l.note:""}</div></div><button class="btd" style="width:auto;margin:0;padding:7px 10px;font-size:12px" onclick="deleteLeave('${l.id}')">✕</button></div>`;
     }).join("") : `<div class="mr"><div class="mn" style="color:var(--s)">Kein Urlaub/Feiertag erfasst.</div></div>`;
   }
@@ -4464,6 +4577,7 @@ function getMissPerMa(){
     if(dw===0||dw===6) continue;
     const ds = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     MA.filter(m=>!m.archived && isMaEmployedOn(m,ds) && !isMaLongAbsentOn(m,ds)).forEach(m=>{
+      if(noWageOn(ds)) return;
       if(isMaAbsentOn(m.id,ds)) return;
       if(EN.some(e=>e.ma_id===m.id && e.datum===ds && Number(e.stunden)>0)) return;
       out.push({ma:m,ds,isToday:back===0});
@@ -4643,7 +4757,7 @@ function schPush(){
   schWaCheck();
 }
 function doNotify(){
-  if(!pushEnabled())return;
+  if(!pushEnabled() || noWageToday())return;
   const has=EN.some(e=>e.datum===td()&&Number(e.stunden)>0);
   if(!has)sendNotify(tr("notify_title"),tr("notify_body"),"aslan-reminder");
 }
@@ -4664,7 +4778,7 @@ function notifySafetyWarnings(warnings){
 
 // Soll-Stunden (Budget) einer Baustelle fast/ganz erreicht
 function checkBudgetWarnings(){
-  if(!pushEnabled() || !pushOptOn("apush_budget",true))return;
+  if(!pushEnabled() || !pushOptOn("apush_budget",true) || noWageToday())return;
   const notified=lsGet("budgetNotified",{});
   const today=td();
   BV.filter(b=>!b.archived && b.budget_h>0).forEach(b=>{
@@ -4693,7 +4807,7 @@ function checkWaEscalation(){
   if(!daysList.length)return;
   const notified=lsGet("waNotified",{});
   const now=new Date();
-  groupedEntries().forEach(g=>{
+  (noWageToday()?[]:groupedEntries()).forEach(g=>{
     if(WA.has(g.key))return; // bereits abgehakt
     const entryDate=new Date(g.datum+"T00:00:00");
     const diffDays=Math.floor((now-entryDate)/86400000);
